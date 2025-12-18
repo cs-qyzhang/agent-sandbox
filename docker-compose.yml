@@ -1,0 +1,39 @@
+services:
+  agent:
+    init: true
+    stop_signal: SIGTERM
+    stop_grace_period: 15s
+    build:
+      context: .
+      network: host
+      args:
+        CUDA_TAG: "12.8.1-cudnn-devel-ubuntu22.04"
+        CODEX_VERSION: "latest"
+        UID: "${UID:-1000}"
+        GID: "${GID:-1000}"
+        HTTP_PROXY:  http://172.17.0.1:7890
+        HTTPS_PROXY: http://172.17.0.1:7890
+        NO_PROXY:    localhost,127.0.0.1,::1
+    extra_hosts:
+      - "host.docker.internal=host-gateway"
+    volumes:
+      - ./:/workspace:ro
+      # 只读挂载 host 的 Codex 目录，用于导入 auth.json
+      - ${HOME}/.codex:/host_codex:ro
+      - /data/llm:/data/llm:ro
+      - ~/.cache/uv:/root/.cache/uv
+    environment:
+      UV_CACHE_DIR: /root/.cache/uv
+      CODEX_HOME: /root/.codex
+      ANTHROPIC_AUTH_TOKEN: ${MOONSHOT_API_KEY}
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              #count: all
+              device_ids: ["0"]
+              capabilities: [gpu]
+    stdin_open: true
+    tty: true
+
